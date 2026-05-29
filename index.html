@@ -1,0 +1,777 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="theme-color" content="#ffffff" id="meta-theme-color">
+    
+    <!-- PWA Dynamic Injection Tags -->
+    <link rel="manifest" id="dynamic-manifest">
+    <link rel="icon" id="dynamic-favicon" type="image/svg+xml">
+    <link rel="apple-touch-icon" id="dynamic-apple-icon">
+
+    <title>نحو Pro - الصندقة الاحترافية</title>
+    
+    <!-- Google Identity Services (Updated for Direct OAuth2 Popup) -->
+    <script src="https://accounts.google.com/gsi/client" async defer></script>
+
+    <!-- Tailwind CSS with Advanced Config -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+      tailwind.config = {
+        darkMode: 'class',
+        theme: {
+          extend: {
+            fontFamily: { rubik: ['Rubik', 'sans-serif'] },
+            colors: {
+              appDark: '#0f172a',
+              appCardDark: '#1e293b'
+            },
+            animation: {
+              'shimmer': 'shimmer 2s infinite linear',
+              'pulse-fast': 'pulse 1.5s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+            },
+            keyframes: {
+              shimmer: {
+                '0%': { backgroundPosition: '-1000px 0' },
+                '100%': { backgroundPosition: '1000px 0' }
+              }
+            }
+          }
+        }
+      }
+    </script>
+
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800;900&display=swap" rel="stylesheet">
+
+    <!-- React & ReactDOM -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+    <!-- External Libraries -->
+    <script src="https://unpkg.com/framer-motion@10.16.4/dist/framer-motion.js"></script>
+    <script src="https://html2canvas.hertzen.com/dist/html2canvas.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+    <style>
+      body {
+        font-family: 'Rubik', sans-serif;
+        min-height: 100vh;
+        margin: 0;
+        overflow-x: hidden;
+        transition: background-color 0.3s ease;
+      }
+      ::-webkit-scrollbar { width: 4px; }
+      ::-webkit-scrollbar-track { background: transparent; }
+      ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+      .dark ::-webkit-scrollbar-thumb { background: #334155; }
+      
+      @keyframes mic-pulse {
+        0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(var(--tw-color-500), 0.7); }
+        70% { transform: scale(1); box-shadow: 0 0 0 15px rgba(var(--tw-color-500), 0); }
+        100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(var(--tw-color-500), 0); }
+      }
+      .animate-mic-recording { animation: mic-pulse 1.5s infinite; }
+
+      /* شريط التحميل اللامع (Skeleton Shimmer) */
+      .shimmer-bg {
+        background: #f1f5f9;
+        background-image: linear-gradient(to right, #f1f5f9 0%, #e2e8f0 20%, #f1f5f9 40%, #f1f5f9 100%);
+        background-repeat: no-repeat;
+        background-size: 1000px 100%;
+        animation: shimmer 2s infinite linear forwards;
+      }
+      .dark .shimmer-bg {
+        background: #1e293b;
+        background-image: linear-gradient(to right, #1e293b 0%, #334155 20%, #1e293b 40%, #1e293b 100%);
+      }
+    </style>
+</head>
+<body class="bg-gray-50 dark:bg-appDark text-gray-900 dark:text-white transition-colors duration-300">
+    <div id="root"></div>
+
+    <script type="text/babel">
+        // تسجيل الـ Service Worker لجعل التطبيق PWA ويفتح بملء الشاشة
+        if ('serviceWorker' in navigator) {
+            const swCode = `self.addEventListener('fetch', (e) => {});`;
+            const blob = new Blob([swCode], {type: 'application/javascript'});
+            navigator.serviceWorker.register(URL.createObjectURL(blob)).catch(()=>{});
+        }
+
+        const { useState, useRef, useEffect } = React;
+        const { motion, AnimatePresence } = window.Motion;
+        const { jsPDF } = window.jspdf;
+
+        // ثوابت الاتصال
+        const WORKER_URL = "https://noisy-star-c421.angdd336.workers.dev";
+        const GOOGLE_CLIENT_ID = "734021559937-kfketu7e6umkgb8sgomopthedo4it7ok.apps.googleusercontent.com";
+
+        // إعدادات الألوان الكاملة
+        const THEME_COLORS = ['green', 'emerald', 'teal', 'cyan', 'sky', 'blue', 'indigo', 'violet', 'purple', 'fuchsia', 'pink', 'rose', 'red', 'orange', 'amber', 'lime'];
+        const HEX_COLORS = { green: '#22c55e', emerald: '#10b981', teal: '#14b8a6', cyan: '#06b6d4', sky: '#0ea5e9', blue: '#3b82f6', indigo: '#6366f1', violet: '#8b5cf6', purple: '#a855f7', fuchsia: '#d946ef', pink: '#ec4899', rose: '#f43f5e', red: '#ef4444', orange: '#f97316', amber: '#f59e0b', lime: '#84cc16' };
+
+        // الأيقونات
+        const Icons = {
+            Plus: () => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>,
+            Back: () => <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="m15 18-6-6 6-6"/></svg>,
+            Check: () => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>,
+            Settings: () => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.09a2 2 0 0 1-1-1.74v-.47a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"></path><circle cx="12" cy="12" r="3"></circle></svg>,
+            Download: () => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>,
+            Image: () => <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg>,
+            PDF: () => <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>,
+            Fullscreen: () => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"></path></svg>,
+            Mic: () => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"></path><path d="M19 10v2a7 7 0 0 1-14 0v-2"></path><line x1="12" y1="19" x2="12" y2="23"></line><line x1="8" y1="23" x2="16" y2="23"></line></svg>,
+            User: () => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>,
+            Sun: () => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line></svg>,
+            Moon: () => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>,
+            EmptyIllustration: ({color = "indigo", isDark = true}) => (
+                <svg width="220" height="220" viewBox="0 0 220 220" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <circle cx="110" cy="110" r="90" className={`fill-${color}-500`} style={{ opacity: isDark ? 0.05 : 0.08, filter: 'blur(40px)' }} />
+                    <rect x="75" y="60" width="70" height="60" rx="8" className={`${isDark ? 'fill-appCardDark' : 'fill-white'} stroke-${color}-500`} strokeWidth="3" />
+                    <line x1="85" y1="80" x2="135" y2="80" className={`stroke-${color}-300`} strokeWidth="4" strokeLinecap="round" />
+                    <line x1="85" y1="95" x2="115" y2="95" className={`stroke-${color}-300`} strokeWidth="4" strokeLinecap="round" />
+                    <rect x="35" y="140" width="60" height="40" rx="8" className={`fill-${color}-900 stroke-${color}-400`} strokeWidth="2" />
+                    <rect x="125" y="140" width="60" height="40" rx="8" className={`fill-${color}-500 stroke-${color}-600`} strokeWidth="2" />
+                    <path d="M110 120 V 140" className={`stroke-${color}-400`} strokeWidth="2" strokeDasharray="4 4" />
+                    <path d="M110 130 H 65 V 140" className={`stroke-${color}-400`} strokeWidth="2" strokeDasharray="4 4" />
+                    <path d="M110 130 H 155 V 140" className={`stroke-${color}-400`} strokeWidth="2" strokeDasharray="4 4" />
+                </svg>
+            )
+        };
+
+        const Button3D = ({ onClick, children, variant = 'primary', disabled = false, className = '', color = 'indigo' }) => {
+            const baseStyle = "w-full py-4 rounded-2xl text-xl font-black font-rubik transition-all transform active:translate-y-1 active:border-b-0 border-b-4 flex justify-center items-center gap-2 shadow-sm";
+            const variants = {
+                primary: `bg-${color}-500 text-white border-${color}-700 hover:bg-${color}-600`,
+                secondary: "bg-white dark:bg-slate-800 border-gray-200 dark:border-slate-700 text-gray-800 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-slate-700",
+                disabled: "bg-gray-200 dark:bg-slate-800 text-gray-400 dark:text-slate-500 border-gray-300 dark:border-slate-700 cursor-not-allowed"
+            };
+            return <button onClick={onClick} disabled={disabled} className={`${baseStyle} ${disabled ? variants.disabled : variants[variant]} ${className}`}>{children}</button>;
+        };
+
+        // التحميل الوهمي المطور (Skeleton Chart) - شجرة نحوية مبهرة
+        const SkeletonChart = ({ isDark }) => {
+            const nodeClass = `rounded-2xl border-b-4 shadow-sm shimmer-bg ${isDark ? 'border-slate-700' : 'border-gray-300'}`;
+            const lineClass = isDark ? 'bg-slate-700' : 'bg-gray-300';
+            
+            return (
+                <div className="flex flex-col items-center justify-start w-full pt-10 pb-20 relative font-rubik">
+                    <div className={`w-48 h-16 relative z-10 flex items-center justify-center ${nodeClass}`}>
+                        <div className="w-24 h-4 rounded-full bg-slate-400/20"></div>
+                    </div>
+                    <div className={`w-1 h-8 ${lineClass}`}></div>
+                    <div className="w-[80%] max-w-[320px] relative">
+                        <div className={`w-full h-1 ${lineClass}`}></div>
+                        <div className={`absolute top-0 left-0 w-1 h-8 ${lineClass}`}></div>
+                        <div className={`absolute top-0 left-1/2 -ml-[2px] w-1 h-8 ${lineClass}`}></div>
+                        <div className={`absolute top-0 right-0 w-1 h-8 ${lineClass}`}></div>
+                    </div>
+                    <div className="flex w-[90%] max-w-[360px] justify-between mt-8">
+                        <div className={`w-[30%] aspect-square flex flex-col items-center justify-center gap-3 relative z-10 ${nodeClass}`}>
+                            <div className="w-12 h-3 rounded-full bg-slate-400/20"></div>
+                            <div className="w-16 h-3 rounded-full bg-slate-400/20"></div>
+                        </div>
+                        <div className={`w-[30%] aspect-square flex flex-col items-center justify-center gap-3 relative z-10 ${nodeClass}`}>
+                            <div className="w-10 h-3 rounded-full bg-slate-400/20"></div>
+                            <div className="w-14 h-3 rounded-full bg-slate-400/20"></div>
+                        </div>
+                        <div className={`w-[30%] aspect-square flex flex-col items-center justify-center gap-3 relative z-10 ${nodeClass}`}>
+                            <div className="w-12 h-3 rounded-full bg-slate-400/20"></div>
+                            <div className="w-16 h-3 rounded-full bg-slate-400/20"></div>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        const SandaqaChart = ({ node, themeColor = 'indigo', forcePrintMode = false, isDark = true }) => {
+            const renderNode = (currentNode, currentDepth) => {
+                const isLeaf = currentNode.isLeaf;
+                const borderColorClass = forcePrintMode ? "border-black" : `border-${themeColor}-500`;
+                
+                const getLabelStyle = () => {
+                    if (isLeaf) return ""; 
+                    if (forcePrintMode) return "bg-white text-black border-t-2 border-black";
+                    if (currentDepth === 0) return `bg-gradient-to-b from-${themeColor}-900 to-${themeColor}-800 text-white border-t border-${themeColor}-500/30`;
+                    return isDark ? `bg-slate-800 text-white` : `bg-gray-100 text-gray-900`;
+                };
+
+                const getBoxStyle = () => {
+                    if (forcePrintMode) return "bg-white text-black border-black";
+                    if (isLeaf) return "bg-white text-gray-900";
+                    return isDark ? `bg-slate-900 text-white` : `bg-white text-gray-900`;
+                };
+
+                if (isLeaf) {
+                    return (
+                        <div className={`flex flex-col flex-1 border-r-2 ${borderColorClass} first:border-r-0 min-w-[100px]`}>
+                            <div className={`h-[80px] flex items-center justify-center p-3 transition-colors bg-white border-b-2 ${borderColorClass}`}>
+                                <span className="text-2xl md:text-3xl font-black font-rubik text-black text-center leading-tight break-words w-full">{currentNode.label}</span>
+                            </div>
+                            <div className={`flex-1 ${getBoxStyle()}`}></div>
+                        </div>
+                    );
+                }
+
+                return (
+                    <div className={`flex flex-col flex-1 ${currentDepth === 0 ? `border-2 ${borderColorClass} rounded-xl overflow-hidden shadow-sm` : `border-r-2 ${borderColorClass} first:border-r-0`} ${getBoxStyle()}`}>
+                        <div className="flex flex-row items-stretch w-full flex-1">
+                            {currentNode.children?.map((child, idx) => renderNode(child, currentDepth + 1))}
+                        </div>
+                        <div className={`border-t-2 ${borderColorClass} w-full flex-col flex items-center justify-center p-2 text-center transition-colors min-h-[60px] ${getLabelStyle()}`}>
+                            <span className={`${currentDepth === 0 ? 'text-xl md:text-2xl font-black py-2' : 'text-base md:text-lg font-bold'} font-rubik leading-tight px-1`}>{currentNode.label}</span>
+                        </div>
+                    </div>
+                );
+            };
+            return renderNode(node, 0);
+        };
+
+        const App = () => {
+            const [isInitialLoading, setIsInitialLoading] = useState(true);
+            const [initProgress, setInitProgress] = useState(0);
+
+            const [view, setView] = useState('home');
+            const [inputText, setInputText] = useState('');
+            const [loading, setLoading] = useState(false);
+            const [result, setResult] = useState(null);
+            const [error, setError] = useState(null);
+            const [forcePrintMode, setForcePrintMode] = useState(false);
+            const [showExportMenu, setShowExportMenu] = useState(false);
+            const [isChartReady, setIsChartReady] = useState(false);
+            
+            const [isRecording, setIsRecording] = useState(false);
+            const [isTranscribing, setIsTranscribing] = useState(false);
+            const mediaRecorderRef = useRef(null);
+            const audioChunksRef = useRef([]);
+
+            // الأوضاع المحفوظة
+            const [darkMode, setDarkMode] = useState(() => {
+                try { return localStorage.getItem('sandaqa_theme_mode') !== 'light'; } catch { return true; }
+            });
+
+            const [themeColor, setThemeColor] = useState(() => {
+                try { return localStorage.getItem('sandaqa_theme_color') || 'indigo'; } catch { return 'indigo'; }
+            });
+            const [history, setHistory] = useState(() => {
+                try { return JSON.parse(localStorage.getItem('grammar_history') || '[]'); } catch { return []; }
+            });
+
+            const [user, setUser] = useState(() => {
+                try { return JSON.parse(localStorage.getItem('sandaqa_user')) || null; } catch { return null; }
+            });
+            const [credits, setCredits] = useState(null);
+            
+            // إدارة الحسابات المجانية (الزوار) وحفظها بقاعدة البيانات
+            const [freeTries, setFreeTries] = useState(() => {
+                const today = new Date().toDateString();
+                let ft = JSON.parse(localStorage.getItem('free_tries_sandaqa')) || { date: today, count: 0 };
+                if (ft.date !== today) ft = { date: today, count: 0 };
+                return ft;
+            });
+            
+            const [guestId] = useState(() => {
+                let gid = localStorage.getItem('sandaqa_guest_id');
+                if (!gid) { gid = 'guest_' + Math.random().toString(36).substring(2, 9); localStorage.setItem('sandaqa_guest_id', gid); }
+                return gid;
+            });
+
+            const [showCredits, setShowCredits] = useState(false);
+            const [showOutOfCreditsModal, setShowOutOfCreditsModal] = useState(false);
+            const longPressTimer = useRef(null);
+            const headerRef = useRef(null);
+            const chartRef = useRef(null);
+            
+            // مرجع خاص بـ Google Token Client للتسجيل المباشر
+            const tokenClient = useRef(null);
+
+            // تفعيل التحميل الوهمي بالبداية (Splash Screen)
+            useEffect(() => {
+                let p = 0;
+                const interval = setInterval(() => {
+                    p += Math.random() * 20;
+                    if (p >= 100) {
+                        clearInterval(interval);
+                        setInitProgress(100);
+                        setTimeout(() => setIsInitialLoading(false), 500);
+                    } else { setInitProgress(p); }
+                }, 80);
+                return () => clearInterval(interval);
+            }, []);
+
+            // المزامنة مع LocalStorage
+            useEffect(() => { localStorage.setItem('grammar_history', JSON.stringify(history)); }, [history]);
+            useEffect(() => { localStorage.setItem('sandaqa_theme_color', themeColor); }, [themeColor]);
+            useEffect(() => { 
+                localStorage.setItem('sandaqa_theme_mode', darkMode ? 'dark' : 'light'); 
+                if (darkMode) document.documentElement.classList.add('dark');
+                else document.documentElement.classList.remove('dark');
+            }, [darkMode]);
+
+            useEffect(() => { 
+                if(user) { 
+                    localStorage.setItem('sandaqa_user', JSON.stringify(user)); 
+                    fetchCredits(user); 
+                } else { 
+                    localStorage.removeItem('sandaqa_user'); 
+                    setCredits(null); 
+                } 
+            }, [user]);
+
+            // إخفاء نافذة الرصيد عند النقر الخارجي
+            useEffect(() => {
+                const handleClickOutside = (e) => {
+                    if (showCredits && headerRef.current && !headerRef.current.contains(e.target)) {
+                        setShowCredits(false);
+                    }
+                };
+                document.addEventListener('mousedown', handleClickOutside);
+                document.addEventListener('touchstart', handleClickOutside);
+                return () => { document.removeEventListener('mousedown', handleClickOutside); document.removeEventListener('touchstart', handleClickOutside); };
+            }, [showCredits]);
+
+            // تهيئة Google OAuth2 لفتح النافذة مباشرةً عند النقر العادي
+            useEffect(() => {
+                if (window.google && window.google.accounts && window.google.accounts.oauth2) {
+                    tokenClient.current = window.google.accounts.oauth2.initTokenClient({
+                        client_id: GOOGLE_CLIENT_ID,
+                        scope: 'https://www.googleapis.com/auth/userinfo.profile https://www.googleapis.com/auth/userinfo.email',
+                        callback: async (response) => {
+                            if (response && response.access_token) {
+                                try {
+                                    const res = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+                                        headers: { Authorization: `Bearer ${response.access_token}` }
+                                    });
+                                    const data = await res.json();
+                                    const userInfo = { email: data.email, name: data.name, picture: data.picture };
+                                    setUser(userInfo);
+                                } catch (err) {
+                                    console.error("فشل في استرداد بيانات المستخدم", err);
+                                }
+                            }
+                        }
+                    });
+                }
+            }, []);
+
+            // PWA Manifest Dynamic Injection (يتكيف مع الوضع الليلي والنهاري)
+            useEffect(() => {
+                const hexColor = HEX_COLORS[themeColor] || HEX_COLORS.indigo;
+                const bgColor = darkMode ? '#0f172a' : '#ffffff';
+                const cardColor = darkMode ? '#1e293b' : '#f8fafc';
+                const strokeColor = darkMode ? '#0f172a' : '#ffffff';
+                
+                document.getElementById('meta-theme-color').setAttribute('content', bgColor);
+                
+                const svgIcon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect x="56" y="56" width="400" height="400" rx="90" fill="${cardColor}" /><rect x="56" y="40" width="400" height="400" rx="90" fill="${hexColor}" /><path d="M256 160 C200 160 140 180 120 200 V380 C140 360 200 340 256 340 C312 340 372 360 392 380 V200 C372 180 312 160 256 160 Z" fill="#ffffff" /><path d="M256 160 V340" stroke="${hexColor}" stroke-width="24" stroke-linecap="round" /><line x1="160" y1="230" x2="220" y2="230" stroke="${strokeColor}" stroke-width="16" stroke-linecap="round" /><line x1="160" y1="270" x2="220" y2="270" stroke="${strokeColor}" stroke-width="16" stroke-linecap="round" /><line x1="292" y1="230" x2="352" y2="230" stroke="${strokeColor}" stroke-width="16" stroke-linecap="round" /><line x1="292" y1="270" x2="352" y2="270" stroke="${strokeColor}" stroke-width="16" stroke-linecap="round" /></svg>`;
+                const encodedIcon = `data:image/svg+xml;base64,${btoa(unescape(encodeURIComponent(svgIcon)))}`;
+                
+                document.getElementById('dynamic-favicon').setAttribute('href', encodedIcon);
+                document.getElementById('dynamic-apple-icon').setAttribute('href', encodedIcon);
+                
+                const manifest = {
+                    name: "نحو Pro", short_name: "نحو", start_url: ".", display: "fullscreen",
+                    background_color: bgColor, theme_color: hexColor,
+                    icons: [{ src: encodedIcon, sizes: "512x512", type: "image/svg+xml", purpose: "any maskable" }]
+                };
+                const manifestBlob = new Blob([JSON.stringify(manifest)], { type: 'application/json' });
+                document.getElementById('dynamic-manifest').setAttribute('href', URL.createObjectURL(manifestBlob));
+            }, [themeColor, darkMode]);
+
+            // جلب الرصيد مع نظام حماية Fallback للـ 20 رصيد
+            const fetchCredits = async (userInfo) => {
+                try {
+                    const res = await fetch(`${WORKER_URL}/auth`, {
+                        method: 'POST', headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ email: userInfo.email, username: userInfo.name })
+                    });
+                    if (res.ok) {
+                        const data = await res.json();
+                        setCredits(data.credits !== undefined ? data.credits : 20);
+                    } else {
+                        setCredits(20);
+                    }
+                } catch(e) {
+                    setCredits(20);
+                }
+            };
+
+            const handleAnalyze = async () => {
+                if (!inputText.trim()) return;
+                
+                // فحص الرصيد وإظهار الواجهة المخصصة للنفاذ فقط
+                if (!user && freeTries.count >= 3) {
+                    setShowOutOfCreditsModal(true);
+                    return;
+                }
+                if (user && credits !== null && credits <= 0) {
+                    setShowOutOfCreditsModal(true);
+                    return;
+                }
+
+                setLoading(true);
+                setError(null);
+                
+                setTimeout(async () => {
+                    try {
+                        const reqEmail = user ? user.email : `${guestId}@guest.local`;
+                        const reqUser = user ? user.name : "زائر مجاني";
+
+                        const response = await fetch(`${WORKER_URL}/analyze`, {
+                            method: 'POST', headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ text: inputText, email: reqEmail, username: reqUser })
+                        });
+                        
+                        if (!response.ok) {
+                            const errData = await response.json().catch(()=>({}));
+                            throw new Error(errData.error || `خطأ ${response.status}`);
+                        }
+                        
+                        const rawText = await response.text();
+                        const clean = rawText.replace(/```json/gi, '').replace(/```/g, '').trim();
+                        const rootNode = JSON.parse(clean);
+                        
+                        const newResult = { text: inputText, root: rootNode, timestamp: Date.now() };
+                        setResult(newResult);
+                        setHistory(prev => [newResult, ...prev]);
+                        
+                        if (user) {
+                            fetchCredits(user);
+                        } else {
+                            const newFt = { ...freeTries, count: freeTries.count + 1 };
+                            setFreeTries(newFt);
+                            localStorage.setItem('free_tries_sandaqa', JSON.stringify(newFt));
+                        }
+                        
+                        setIsChartReady(false);
+                        setView('result');
+                        setLoading(false);
+                        setTimeout(() => setIsChartReady(true), 1500); // إظهار تصميم الـ Skeleton لمدة 1.5 ثانية للجمالية
+                    } catch (err) {
+                        setError(err.message || 'فشل الاتصال بالخادم. تأكد من الإنترنت.');
+                        setLoading(false);
+                    }
+                }, 600);
+            };
+
+            const handleMicClick = async () => { 
+                if (isRecording) {
+                    mediaRecorderRef.current.stop(); setIsRecording(false); setIsTranscribing(true);
+                } else {
+                    try {
+                        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                        mediaRecorderRef.current = new MediaRecorder(stream);
+                        audioChunksRef.current = [];
+                        mediaRecorderRef.current.ondataavailable = (e) => { if (e.data.size > 0) audioChunksRef.current.push(e.data); };
+                        mediaRecorderRef.current.onstop = async () => {
+                            const audioBlob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
+                            const formData = new FormData(); formData.append('file', audioBlob, 'audio.webm');
+                            try {
+                                const res = await fetch(`${WORKER_URL}/transcribe`, { method: 'POST', body: formData });
+                                const data = await res.json();
+                                if (data.text) setInputText(prev => prev + (prev ? " " : "") + data.text);
+                                else if(data.error) throw new Error(data.error);
+                            } catch(e) { setError(e.message || "فشل التعرف على الصوت."); } 
+                            finally { setIsTranscribing(false); stream.getTracks().forEach(t => t.stop()); }
+                        };
+                        mediaRecorderRef.current.start(); setIsRecording(true); setError(null);
+                    } catch(err) { setError("لا يمكن الوصول للميكروفون. يرجى إعطاء الصلاحية."); }
+                }
+            };
+
+            const captureImage = async () => {
+                if (!chartRef.current) return null;
+                const canvas = await window.html2canvas(chartRef.current, { backgroundColor: "#ffffff", scale: 3, useCORS: true, logging: false });
+                return { dataUrl: canvas.toDataURL("image/png"), width: canvas.width, height: canvas.height };
+            };
+
+            const handleExport = async (format) => { 
+                if (!result) return;
+                setShowExportMenu(false); setForcePrintMode(true);
+                setTimeout(async () => {
+                    try {
+                        const capture = await captureImage();
+                        if (capture) {
+                            const fileName = `nahw-${Date.now()}`;
+                            if (format === 'png') { const link = document.createElement('a'); link.download = `${fileName}.png`; link.href = capture.dataUrl; link.click(); } 
+                            else if (format === 'pdf') { const isLandscape = capture.width > capture.height; const pdf = new jsPDF({ orientation: isLandscape ? 'landscape' : 'portrait', unit: 'px', format: [capture.width * 0.264, capture.height * 0.264] }); pdf.addImage(capture.dataUrl, 'PNG', 0, 0, pdf.internal.pageSize.getWidth(), pdf.internal.pageSize.getHeight()); pdf.save(`${fileName}.pdf`); }
+                        }
+                    } catch(e) { alert("حدث خطأ أثناء التصدير"); } finally { setForcePrintMode(false); }
+                }, 100);
+            };
+
+            // النقر المباشر (فتح تسجيل الدخول بجوجل مباشرة)
+            const handleAvatarClick = () => {
+                if (!user) {
+                    if (tokenClient.current) {
+                        tokenClient.current.requestAccessToken();
+                    } else {
+                        alert("جارِ تحميل خدمات جوجل، يرجى المحاولة بعد لحظات...");
+                    }
+                }
+            };
+
+            // الضغط المطول (إظهار الرصيد)
+            const handlePointerDown = () => {
+                if(user) { longPressTimer.current = setTimeout(() => setShowCredits(true), 500); }
+            };
+            const handlePointerUp = () => {
+                if (longPressTimer.current) { clearTimeout(longPressTimer.current); longPressTimer.current = null; }
+            };
+
+            const toggleFullscreen = () => {
+                if (!document.fullscreenElement) {
+                    document.documentElement.requestFullscreen().catch(()=>{});
+                } else {
+                    document.exitFullscreen().catch(()=>{});
+                }
+            };
+
+            // واجهة البداية تتكيف مع الأوضاع
+            if (isInitialLoading) {
+                return (
+                    <div className={`min-h-screen flex flex-col items-center justify-center font-rubik px-8 ${darkMode ? 'bg-appDark text-white' : 'bg-gray-50 text-gray-800'}`}>
+                        <div className={`w-28 h-28 mb-8 rounded-[2.5rem] bg-${themeColor}-500/20 flex items-center justify-center border-b-[6px] border-${themeColor}-600 animate-bounce shadow-xl`}>
+                            <span className={`text-5xl font-black text-${themeColor}-500`}>ن</span>
+                        </div>
+                        <h1 className="text-3xl font-black mb-8 tracking-wide font-rubik">جاهز للتشغيل</h1>
+                        <div className={`w-full max-w-xs h-3 rounded-full overflow-hidden border shadow-inner ${darkMode ? 'bg-slate-800 border-slate-700' : 'bg-gray-200 border-gray-300'}`}>
+                            <div className={`h-full bg-${themeColor}-500 rounded-full transition-all duration-300 ease-out`} style={{ width: `${initProgress}%` }}></div>
+                        </div>
+                    </div>
+                );
+            }
+
+            return (
+                <div className={`h-full min-h-screen transition-colors duration-300 font-rubik overflow-hidden ${darkMode ? 'dark bg-appDark text-white' : 'bg-gray-50 text-gray-900'}`}>
+                <div className={`min-h-screen flex flex-col max-w-md mx-auto relative shadow-2xl border-x ${darkMode ? 'bg-appDark border-slate-800/50' : 'bg-white border-gray-200'}`}>
+                    
+                    {view !== 'input' && (
+                    <header className={`px-5 py-4 flex justify-between items-center z-10 sticky top-0 backdrop-blur-md border-b ${darkMode ? 'bg-appDark/90 border-slate-800' : 'bg-white/90 border-gray-100'}`}>
+                        <div className="w-full flex justify-between items-center relative">
+                        
+                        <div className="flex items-center gap-2 relative" ref={headerRef}>
+                            <AnimatePresence>
+                                {showCredits && user && (
+                                    <motion.div initial={{opacity:0, scale:0.8, x:20}} animate={{opacity:1, scale:1, x:0}} exit={{opacity:0, scale:0.8, x:20}} className={`absolute -right-[140%] px-4 py-2 rounded-2xl shadow-xl border flex items-center justify-center gap-2 z-50 whitespace-nowrap ${darkMode ? 'bg-slate-800 border-slate-700' : 'bg-white border-gray-200'}`}>
+                                        <span className={`font-black text-lg ${darkMode ? 'text-white' : 'text-gray-800'}`} dir="ltr">{credits !== null ? `${credits} / 20` : '20 / 20'}</span>
+                                        <div className={`w-2 h-2 rounded-full bg-${themeColor}-500`}></div>
+                                    </motion.div>
+                                )}
+                            </AnimatePresence>
+                            
+                            {/* زر الحساب - النقر العادي يفتح جوجل مباشرة، والنقر المطول يظهر الرصيد */}
+                            <button 
+                                onClick={!user ? handleAvatarClick : undefined}
+                                onPointerDown={handlePointerDown} 
+                                onPointerUp={handlePointerUp} 
+                                onPointerLeave={handlePointerUp}
+                                className={`relative w-12 h-12 rounded-full border-2 overflow-hidden shadow-sm transition-transform active:scale-95 flex items-center justify-center z-40 ${darkMode ? 'border-slate-700 bg-slate-800 text-slate-400' : 'border-gray-200 bg-gray-100 text-gray-400'}`}
+                            >
+                                {user ? (
+                                    <img src={user.picture} alt="Profile" className="w-full h-full object-cover" />
+                                ) : (
+                                    <Icons.User />
+                                )}
+                            </button>
+                        </div>
+                        
+                        <span className={`font-black font-rubik tracking-widest text-sm flex items-center gap-3 ${darkMode ? 'text-slate-400' : 'text-gray-400'}`}>
+                            {view === 'home' ? 'الرئيسية' : view === 'settings' ? 'الإعدادات' : 'النتيجة'}
+                            {!user && <span className={`bg-${themeColor}-500/10 text-${themeColor}-500 border border-${themeColor}-500/20 px-2 py-0.5 rounded-lg text-xs`}>{Math.max(0, 3 - freeTries.count)}/3</span>}
+                        </span>
+                        
+                        <div className="flex items-center gap-2">
+                            {view !== 'home' && view !== 'settings' && (
+                            <button onClick={() => setView('home')} className={`rounded-xl p-2 transition-colors ${darkMode ? 'text-slate-400 hover:bg-slate-800' : 'text-gray-400 hover:bg-gray-100'}`}><Icons.Back /></button>
+                            )}
+                            <button onClick={() => setView('settings')} className={`p-2 rounded-xl transition-colors ${darkMode ? 'text-slate-400 hover:bg-slate-800' : 'text-gray-400 hover:bg-gray-100'} ${view === 'settings' ? (darkMode ? `text-${themeColor}-400 bg-slate-800` : `text-${themeColor}-500 bg-${themeColor}-50`) : ''}`}>
+                            <Icons.Settings />
+                            </button>
+                        </div>
+                        </div>
+                    </header>
+                    )}
+
+                    <div className="flex-1 relative flex flex-col overflow-hidden">
+                    <AnimatePresence mode="wait">
+                        {view === 'home' && (
+                        <motion.div key="home" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="h-full flex flex-col relative pb-28 overflow-y-auto">
+                            {history.length === 0 ? (
+                            <div className="flex-1 flex flex-col items-center justify-center p-10 text-center">
+                                <div className="mb-8 transform hover:scale-105 transition-transform"><Icons.EmptyIllustration color={themeColor} isDark={darkMode} /></div>
+                                <h2 className="text-2xl font-black mb-3 font-rubik">ابدأ رحلتك النحوية!</h2>
+                                <p className={`text-lg font-medium font-rubik leading-relaxed max-w-[280px] ${darkMode ? 'text-slate-400' : 'text-gray-500'}`}>أدخل جملتك الأولى الآن لنقوم بتحليلها باستخدام تقنية الصندقة.</p>
+                            </div>
+                            ) : (
+                            <div className="p-4 space-y-3">
+                                {history.map((item, idx) => (
+                                <motion.div key={item.timestamp} initial={{ opacity: 0, y: 15 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: idx * 0.05 }} onClick={() => { setResult(item); setIsChartReady(false); setView('result'); setTimeout(()=>setIsChartReady(true), 800); }} className={`border-2 p-4 rounded-3xl flex justify-between items-center cursor-pointer group transition-all shadow-sm ${darkMode ? `bg-appCardDark border-slate-700 hover:border-${themeColor}-500` : `bg-white border-gray-100 hover:border-${themeColor}-300`}`}>
+                                    <div className="flex items-center gap-4 overflow-hidden w-full">
+                                    <div className={`w-12 h-12 rounded-2xl flex items-center justify-center font-black text-xl border-b-4 shrink-0 ${darkMode ? `bg-${themeColor}-900/30 text-${themeColor}-400 border-${themeColor}-800/50` : `bg-${themeColor}-50 text-${themeColor}-500 border-${themeColor}-100`}`}>ن</div>
+                                    <div className="flex flex-col overflow-hidden flex-1">
+                                        <h4 className={`font-rubik font-bold text-lg truncate text-right w-full ${darkMode ? 'text-gray-100' : 'text-gray-800'}`} dir="rtl">{item.text}</h4>
+                                        <span className={`text-xs font-bold font-rubik text-right ${darkMode ? 'text-slate-500' : 'text-gray-400'}`}>{new Date(item.timestamp).toLocaleDateString('ar-EG')}</span>
+                                    </div>
+                                    </div>
+                                </motion.div>
+                                ))}
+                            </div>
+                            )}
+                            <div className={`fixed bottom-0 left-0 right-0 p-5 z-20 max-w-md mx-auto pt-10 bg-gradient-to-t ${darkMode ? 'from-appDark via-appDark/95 to-transparent' : 'from-gray-50 via-gray-50/95 to-transparent'}`}>
+                            <Button3D onClick={() => { setInputText(''); setError(null); setView('input'); }} color={themeColor}>
+                                <Icons.Plus />
+                                <span>تحليل جملة جديدة</span>
+                            </Button3D>
+                            </div>
+                        </motion.div>
+                        )}
+
+                        {view === 'settings' && (
+                        <motion.div key="settings" initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }} className={`h-full flex flex-col p-6 overflow-y-auto pb-10 ${darkMode ? 'bg-appDark' : 'bg-gray-50'}`}>
+                            
+                            {/* الوضع الليلي والنهاري */}
+                            <div className="mb-8 mt-2">
+                            <h3 className={`text-sm font-black mb-4 text-center uppercase tracking-widest font-rubik ${darkMode ? 'text-slate-500' : 'text-gray-400'}`}>المظهر</h3>
+                            <div className={`rounded-3xl p-2 flex border shadow-sm ${darkMode ? 'bg-appCardDark border-slate-700' : 'bg-white border-gray-100'}`}>
+                                <button onClick={() => setDarkMode(false)} className={`flex-1 py-3 rounded-2xl flex items-center justify-center gap-2 font-bold transition-all font-rubik ${!darkMode ? `bg-${themeColor}-100 text-${themeColor}-700 shadow-sm ring-1 ring-${themeColor}-200` : 'text-gray-400 hover:bg-gray-50'}`}><Icons.Sun /><span>نهاري</span></button>
+                                <button onClick={() => setDarkMode(true)} className={`flex-1 py-3 rounded-2xl flex items-center justify-center gap-2 font-bold transition-all font-rubik ${darkMode ? `bg-slate-700 text-white shadow-sm ring-1 ring-slate-600` : 'text-slate-400 hover:bg-slate-800'}`}><Icons.Moon /><span>ليلي</span></button>
+                            </div>
+                            </div>
+
+                            {/* زر الشاشة الكاملة */}
+                            <div className="mb-8">
+                                <h3 className={`text-sm font-black mb-4 text-center uppercase tracking-widest font-rubik ${darkMode ? 'text-slate-500' : 'text-gray-400'}`}>العرض</h3>
+                                <Button3D variant="secondary" color={themeColor} onClick={toggleFullscreen} className="!py-3">
+                                    <Icons.Fullscreen />
+                                    <span>تفعيل ملء الشاشة</span>
+                                </Button3D>
+                            </div>
+
+                            <div className="mb-8">
+                            <h3 className={`text-sm font-black mb-4 text-center uppercase tracking-widest font-rubik ${darkMode ? 'text-slate-500' : 'text-gray-400'}`}>السمة اللونية</h3>
+                            <div className={`grid grid-cols-4 gap-3 p-4 rounded-3xl shadow-inner border ${darkMode ? 'bg-appCardDark border-slate-800' : 'bg-white border-gray-100'}`}>
+                                {THEME_COLORS.map((color) => (
+                                <button key={color} onClick={() => setThemeColor(color)} className={`aspect-square rounded-2xl flex items-center justify-center transition-all bg-${color}-500 border-b-4 border-${color}-700 ${themeColor === color ? `scale-110 shadow-lg ring-2 ${darkMode ? 'ring-slate-600' : 'ring-gray-200'}` : 'opacity-70 hover:opacity-100'}`}>
+                                    {themeColor === color && <div className="text-white"><Icons.Check /></div>}
+                                </button>
+                                ))}
+                            </div>
+                            </div>
+                            <div className="mt-auto">
+                            <Button3D onClick={() => setView('home')} variant="secondary" color={themeColor}>عودة للرئيسية</Button3D>
+                            </div>
+                        </motion.div>
+                        )}
+
+                        {view === 'input' && (
+                        <motion.div key="input" initial={{ opacity: 0, y: 50 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 50 }} className={`h-full flex flex-col p-6 pt-10 relative z-30 ${darkMode ? 'bg-appDark' : 'bg-white'}`}>
+                            <div className="flex justify-between items-center mb-10 w-full relative">
+                                <button onClick={() => setView('home')} className={`p-2 rounded-xl transition-colors absolute right-0 top-[-10px] ${darkMode ? 'text-slate-400 hover:bg-slate-800' : 'text-gray-400 hover:bg-gray-100'}`}><Icons.Back /></button>
+                            </div>
+                            
+                            <h2 className="text-[28px] font-black text-center mb-8 font-rubik tracking-wide">اكتب الجملة للتحليل</h2>
+                            
+                            <div className="relative w-full">
+                                <textarea value={inputText} onChange={(e) => setInputText(e.target.value)} className={`w-full h-52 p-6 pb-20 text-2xl font-bold font-rubik text-right rounded-[28px] border-2 outline-none focus:border-${themeColor}-500 transition-all resize-none shadow-sm ${darkMode ? 'bg-appCardDark border-slate-700 text-gray-100' : 'bg-gray-50 border-gray-200 text-gray-800'}`} placeholder="مثال: ذهب الطالبُ إلى المدرسةِ..." dir="rtl" autoFocus></textarea>
+                                
+                                <div className="absolute bottom-5 left-5 z-10">
+                                    <button
+                                        onClick={handleMicClick} disabled={isTranscribing}
+                                        className={`relative flex items-center justify-center w-14 h-14 rounded-2xl shadow-md border-2 border-b-[6px] transition-all active:border-b-2 active:translate-y-1 ${darkMode ? 'bg-slate-800 border-slate-700' : 'bg-white border-gray-200'} ${isTranscribing ? 'opacity-50 cursor-not-allowed' : `hover:border-${themeColor}-500`}`}
+                                        style={{ '--tw-color-500': HEX_COLORS[themeColor] }}
+                                    >
+                                        {isRecording && <span className={`absolute inset-0 rounded-2xl bg-${themeColor}-500/20 animate-mic-recording z-0`}></span>}
+                                        <div className={`transition-colors z-10 ${isRecording ? 'text-red-500' : isTranscribing ? (darkMode ? 'text-slate-400' : 'text-gray-400') : `text-${themeColor}-500`}`}>
+                                            {isTranscribing ? <div className={`w-6 h-6 border-4 border-t-${themeColor}-500 rounded-full animate-spin ${darkMode ? 'border-slate-600' : 'border-gray-200'}`}></div> : <Icons.Mic />}
+                                        </div>
+                                    </button>
+                                </div>
+                            </div>
+
+                            {error && <div className={`p-4 rounded-2xl mt-4 font-bold font-rubik text-sm leading-relaxed text-right border-2 ${darkMode ? 'bg-red-900/20 text-red-400 border-red-800/30' : 'bg-red-50 text-red-500 border-red-100'}`} dir="rtl">{error}</div>}
+                            
+                            <div className="mt-auto pt-6 w-full">
+                                {loading ? (
+                                    <div className={`w-full py-4 rounded-2xl border-2 flex justify-center items-center gap-4 opacity-80 pointer-events-none transition-all ${darkMode ? 'bg-appCardDark border-slate-800' : 'bg-gray-50 border-gray-200'}`}>
+                                        <div className={`w-6 h-6 border-[3px] border-t-${themeColor}-500 rounded-full animate-spin ${darkMode ? 'border-slate-600' : 'border-gray-300'}`}></div>
+                                        <span className={`text-xl font-black font-rubik ${darkMode ? 'text-slate-400' : 'text-gray-500'}`}>جارِ الصندقة...</span>
+                                    </div>
+                                ) : (
+                                    <Button3D onClick={handleAnalyze} disabled={!inputText.trim()} color={themeColor}><span>تحليل الآن</span></Button3D>
+                                )}
+                            </div>
+                        </motion.div>
+                        )}
+
+                        {view === 'result' && result && (
+                        <motion.div key="result" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="h-full flex flex-col overflow-hidden relative">
+                            <div className="flex-1 overflow-auto p-4 flex flex-col items-start pt-6 pb-32">
+                                {isChartReady ? (
+                                    <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} ref={chartRef} className="inline-block min-w-min p-2 mx-auto">
+                                        <SandaqaChart node={result.root} themeColor={themeColor} forcePrintMode={forcePrintMode} isDark={darkMode} />
+                                    </motion.div>
+                                ) : (
+                                    <SkeletonChart isDark={darkMode} />
+                                )}
+                            </div>
+                            
+                            <AnimatePresence>
+                            {showExportMenu && (
+                                <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 20 }} className="fixed bottom-[100px] left-4 right-4 z-40 max-w-md mx-auto">
+                                <div className={`rounded-3xl shadow-2xl border p-3 flex flex-col gap-2 ${darkMode ? 'bg-appCardDark border-slate-700' : 'bg-white border-gray-200'}`}>
+                                    <button onClick={() => handleExport('png')} className={`flex items-center gap-4 p-4 rounded-2xl transition-colors text-right ${darkMode ? 'hover:bg-slate-800' : 'hover:bg-gray-50'}`}>
+                                    <div className={`p-3 rounded-xl ${darkMode ? `bg-${themeColor}-900/50 text-${themeColor}-400` : `bg-${themeColor}-100 text-${themeColor}-600`}`}><Icons.Image /></div>
+                                    <div className="flex flex-col items-start"><span className="font-black font-rubik text-lg">صورة (PNG)</span><span className={`text-sm font-rubik mt-1 ${darkMode ? 'text-slate-400' : 'text-gray-500'}`}>جودة عالية للمشاركة</span></div>
+                                    </button>
+                                    <button onClick={() => handleExport('pdf')} className={`flex items-center gap-4 p-4 rounded-2xl transition-colors text-right ${darkMode ? 'hover:bg-slate-800' : 'hover:bg-gray-50'}`}>
+                                    <div className={`p-3 rounded-xl ${darkMode ? 'bg-red-900/30 text-red-400' : 'bg-red-100 text-red-600'}`}><Icons.PDF /></div>
+                                    <div className="flex flex-col items-start"><span className="font-black font-rubik text-lg">ملف (PDF)</span><span className={`text-sm font-rubik mt-1 ${darkMode ? 'text-slate-400' : 'text-gray-500'}`}>للطباعة والمستندات</span></div>
+                                    </button>
+                                </div>
+                                </motion.div>
+                            )}
+                            </AnimatePresence>
+                            
+                            <div className={`fixed bottom-0 left-0 right-0 p-5 z-30 max-w-md mx-auto flex gap-3 pt-10 bg-gradient-to-t ${darkMode ? 'from-appDark via-appDark/95 to-transparent' : 'from-gray-50 via-gray-50/95 to-transparent'}`}>
+                            <Button3D onClick={() => setView('input')} variant="secondary" color={themeColor} className="flex-[1.2]">جديد</Button3D>
+                            <Button3D onClick={() => setShowExportMenu(!showExportMenu)} color={themeColor} className="flex-[2]">{showExportMenu ? <span>إلغاء</span> : <><Icons.Download /><span>تصدير / حفظ</span></>}</Button3D>
+                            </div>
+                        </motion.div>
+                        )}
+                    </AnimatePresence>
+                    </div>
+
+                    {/* النافذة الخاصة بنفاذ الرصيد فقط */}
+                    <AnimatePresence>
+                        {showOutOfCreditsModal && (
+                            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className={`absolute inset-0 z-50 backdrop-blur-md flex items-center justify-center p-6 ${darkMode ? 'bg-appDark/80' : 'bg-white/80'}`}>
+                                <motion.div initial={{ scale: 0.95, y: 10 }} animate={{ scale: 1, y: 0 }} exit={{ scale: 0.95, y: 10 }} className={`w-full max-w-[320px] rounded-[32px] p-8 shadow-2xl border flex flex-col items-center text-center ${darkMode ? 'bg-appCardDark border-slate-700' : 'bg-white border-gray-200'}`}>
+                                    <div className="w-20 h-20 bg-amber-500/20 rounded-3xl flex items-center justify-center text-amber-500 mb-6">
+                                        <svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
+                                    </div>
+                                    <h3 className="text-[26px] font-black font-rubik mb-3">نفذ رصيدك!</h3>
+                                    <p className={`font-rubik mb-8 text-sm leading-relaxed px-2 font-bold ${darkMode ? 'text-slate-300' : 'text-gray-600'}`}>انتظر إلى الغد للحصول على رصيد أكبر وتجديد الرصيد.</p>
+                                    
+                                    <Button3D onClick={() => setShowOutOfCreditsModal(false)} variant="primary" color="amber" className="!py-3 !text-lg !rounded-2xl">حسناً، فهمت</Button3D>
+                                </motion.div>
+                            </motion.div>
+                        )}
+                    </AnimatePresence>
+
+                </div>
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
